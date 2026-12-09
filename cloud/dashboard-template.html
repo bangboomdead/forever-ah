@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horde AH tracker (WoW Forever, US PvP)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://*.worldofwarcraft.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<style>
+.viz-root {
+  color-scheme: dark;
+  --surface-0: #0c0a07; --surface-1: #17130d; --surface-2: #211a10; --border: #4d3d22; --border-hi: #8c6d33; --grid: #2a2216;
+  --text-primary: #ece3cf; --text-secondary: #b3a68a; --text-faint: #7d725c; --title: #ffd100;
+  --series-1: #3d97f0; --series-2: #e76624;
+  --up: #ff6b5e; --down: #3ddc6a; --accent: #c9a24a;
+  --div-neg-3: #519ced; --div-neg-2: #2370cd; --div-neg-1: #0e3d7e; --div-mid: #383838;
+  --div-pos-1: #6b2324; --div-pos-2: #b83a3b; --div-pos-3: #eb6263;
+  --chip: #2a2114; --row-alt: #120f0a; --row-hover: #2b2212; --row-sel: #3a2c12;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #070604; }
+.viz-root { font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; background: radial-gradient(ellipse at top, #1c160d 0%, var(--surface-0) 60%); color: var(--text-primary); min-height: 100vh; }
+a { color: inherit; }
+header { padding: 14px 20px 8px; border-bottom: 2px solid var(--border); background: linear-gradient(#241b0e, #140f08); box-shadow: inset 0 -1px 0 #000; }
+h1 { font: 600 21px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; color: var(--title); text-shadow: 0 1px 0 #000, 0 0 8px rgba(255, 209, 0, .25); letter-spacing: .3px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.sub b { color: var(--text-primary); font-weight: 600; }
+.layout { display: grid; grid-template-columns: 178px minmax(0, 1fr); align-items: start; }
+.side { position: sticky; top: 0; padding: 12px 8px 12px 14px; display: flex; flex-direction: column; gap: 3px; max-height: 100vh; overflow-y: auto; }
+.side .cap { font: 600 11px/1 system-ui, sans-serif; color: var(--text-faint); text-transform: uppercase; letter-spacing: 1px; margin: 4px 4px 6px; }
+.side button { font: 600 13.5px/1.2 "Segoe UI", system-ui, sans-serif; text-align: left; color: var(--title); padding: 8px 10px 8px 12px; cursor: pointer;
+  background: linear-gradient(#2b2213, #19130b); border: 1px solid #3c2f19; border-radius: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 1px 0 #000; text-shadow: 0 1px 1px #000; }
+.side button:hover { border-color: var(--border-hi); background: linear-gradient(#3a2d16, #21190d); }
+.side button[aria-pressed="true"] { color: #fff; border-color: #d9b45a; background: linear-gradient(#5a3e14, #2c1f0b); box-shadow: inset 0 0 10px rgba(255, 200, 80, .25), 0 0 0 1px #000; }
+.content { min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 20px 8px 8px; position: sticky; top: 0; background: var(--surface-0); z-index: 5; border-bottom: 1px solid var(--border); }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; flex-direction: row; overflow-x: auto; max-height: none; padding: 8px 10px; }
+  .side .cap { display: none; }
+  .side button { white-space: nowrap; }
+  .bar { padding-left: 12px; }
+}
+select { font: inherit; padding: 4px 6px; border-radius: 3px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+input[type=search] { font: inherit; padding: 6px 10px; border-radius: 3px; border: 1px solid var(--border-hi); background: #000; color: var(--text-primary); min-width: 220px; }
+label.opt { color: var(--text-secondary); font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 14px; padding: 12px 20px 40px 8px; }
+@media (max-width: 1150px) { main { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { main { padding-left: 12px; } }
+.card { background: linear-gradient(var(--surface-2), var(--surface-1) 60px); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; box-shadow: inset 0 0 0 1px #000, 0 2px 8px rgba(0,0,0,.6); }
+.card h2 { font: 600 16px/1.3 Georgia, serif; margin: 0 0 4px; color: var(--title); text-shadow: 0 1px 0 #000; }
+.hint { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 8px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 6px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-size: 12px; color: var(--title); font-weight: 600; cursor: pointer; user-select: none; background: linear-gradient(#2d2312, #1b150c); border-bottom: 1px solid var(--border-hi); text-shadow: 0 1px 0 #000; }
+tbody tr:nth-child(even) { background: var(--row-alt); }
+th:nth-child(2), td:nth-child(2) { text-align: left; white-space: normal; }
+td:first-child, th:first-child { width: 24px; text-align: center; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--row-hover); }
+tbody tr.sel { background: var(--row-sel); outline: 1px solid #d9b45a; outline-offset: -1px; }
+.star { background: none; border: 0; cursor: pointer; font-size: 16px; color: var(--text-faint); padding: 0; }
+.star.on { color: #f2a600; }
+.up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--text-faint); }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--chip); color: var(--text-secondary); margin-left: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin: 8px 0 12px; }
+.tile { border: 1px solid var(--border); border-radius: 3px; padding: 8px 10px; background: rgba(0,0,0,.35); }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; }
+.tip { position: absolute; pointer-events: none; background: #0b0d1a; border: 1px solid #6b6f8a; border-radius: 4px; padding: 6px 8px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: nowrap; display: none; z-index: 3; }
+.heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0,1fr)); gap: 2px; font-size: 10.5px; color: var(--text-secondary); }
+.heat div.c { height: 18px; border-radius: 3px; }
+.heat .h { text-align: center; }
+.scale { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); margin-top: 6px; }
+.scale span.sw { display: inline-block; width: 18px; height: 10px; border-radius: 2px; }
+#issues .box { margin-top: 8px; border: 1px solid var(--border); border-left: 4px solid #f2a600; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--text-secondary); background: var(--surface-1); }
+#issues .box.ok { border-left-color: var(--down); }
+#issues details summary { cursor: pointer; color: var(--text-primary); }
+#issues ul { margin: 4px 0 0; padding-left: 18px; }
+.ladder { margin: 0 0 12px; }
+.ladder table td, .ladder table th { padding: 3px 6px; }
+.ladder th { position: static; cursor: default; }
+.ladder td:nth-child(1), .ladder th:nth-child(1) { text-align: left; }
+.ladder td:nth-child(2), .ladder th:nth-child(2) { text-align: right; }
+.ladder tr.first td { font-weight: 650; }
+.ladder .barcell { width: 30%; }
+.ladder .qbar { height: 8px; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, #8c6d33, #d9b45a); opacity: .8; }
+.tablewrap { overflow-x: auto; }
+td:nth-child(2) { min-width: 150px; }
+.cons h3 { font-size: 14px; margin: 16px 0 2px; }
+.cons h3:first-child { margin-top: 4px; }
+.cons .rule { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 6px; }
+.cons td:nth-child(2) { color: var(--text-secondary); white-space: normal; text-align: left; font-size: 12.5px; }
+.cons td:first-child, .cons th:first-child { text-align: left; width: auto; white-space: normal; min-width: 150px; }
+.cons tr.na td:first-child { color: var(--text-faint); }
+.empty { color: var(--text-secondary); padding: 20px 4px; }
+.more { margin-top: 8px; }
+.more button { font: 600 13px/1.2 inherit; border: 1px solid #000; background: linear-gradient(#a3211a, #5c0d09); color: var(--title); padding: 5px 14px; border-radius: 3px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); text-shadow: 0 1px 1px #000; }
+/* money: gold, silver, copper amounts with drawn coins (CSS only, no game art) */
+.m { white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff; }
+.m span { display: inline-block; }
+.m span + span { margin-left: .35em; }
+.m span::after { content: ""; display: inline-block; width: .78em; height: .78em; margin-left: .18em; border-radius: 50%; vertical-align: -.04em; box-shadow: inset 0 -1px 1px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.55); }
+.m .g::after { background: radial-gradient(circle at 35% 30%, #fff6c2 0 12%, #f3c537 40%, #a87711 100%); }
+.m .s::after { background: radial-gradient(circle at 35% 30%, #ffffff 0 12%, #c9ccd4 42%, #6f7480 100%); }
+.m .c::after { background: radial-gradient(circle at 35% 30%, #ffd2b0 0 12%, #d0773c 42%, #7a3a13 100%); }
+.up .m, .down .m { color: inherit; }
+/* items: icon, quality color, Wowhead link */
+.iname { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
+.ic { display: inline-block; flex: none; width: 26px; height: 26px; border-radius: 3px; border: 1px solid #000; box-shadow: 0 0 0 1px #5a4a2a; background: #222 center/cover no-repeat; }
+.ic img { width: 100%; height: 100%; display: block; border-radius: 2px; }
+a.ic:hover { box-shadow: 0 0 0 1px var(--title), 0 0 6px rgba(255,209,0,.5); }
+.detail-ic.ic { width: 40px; height: 40px; }
+.qn { font-weight: 600; text-shadow: 0 1px 1px #000; }
+.q0 { color: #9d9d9d; } .q1 { color: #ffffff; } .q2 { color: #1eff00; } .q3 { color: #2f8cf0; } .q4 { color: #b048f8; } .q5 { color: #ff8000; } .q6, .q7 { color: #e6cc80; }
+a.qn { text-decoration: none; } a.qn:hover { text-decoration: underline; }
+.wh { font-size: 12px; color: var(--text-secondary); text-decoration: none; border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px; margin-left: 6px; font-family: system-ui, sans-serif; font-weight: 400; text-shadow: none; }
+.wh:hover { color: var(--title); border-color: var(--border-hi); }
+.dhead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.dhead h2 { margin: 0; }
+
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>Horde AH tracker · WoW Forever US PvP</h1>
+  <div class="sub" id="status"></div>
+  <div id="issues"></div>
+</header>
+<div class="layout">
+<nav class="side tabs" role="group" aria-label="View">
+  <div class="cap">Browse</div>
+  <button data-tab="watch" aria-pressed="true">Watch list</button>
+  <button data-tab="risers" aria-pressed="false">Risers</button>
+  <button data-tab="fallers" aria-pressed="false">Fallers</button>
+  <button data-tab="new" aria-pressed="false">New &amp; spiking</button>
+  <button data-tab="changes" aria-pressed="false">Changes</button>
+  <button data-tab="consumes" aria-pressed="false">Consumes</button>
+  <button data-tab="all" aria-pressed="false">All items</button>
+</nav>
+<div class="content">
+<div class="bar">
+  <input type="search" id="q" placeholder="Search items…" aria-label="Search items">
+  <label class="opt" id="winWrap" hidden>compare with
+    <select id="win" aria-label="Compare with">
+      <option value="0">previous snapshot</option>
+      <option value="3">3 hours ago</option>
+      <option value="6">6 hours ago</option>
+      <option value="12">12 hours ago</option>
+      <option value="24">24 hours ago</option>
+    </select></label>
+  <label class="opt" id="wlWrap" hidden><input type="checkbox" id="wlOnly"> watch list only</label>
+  <label class="opt"><input type="checkbox" id="gear"> include gear</label>
+  <label class="opt"><input type="checkbox" id="thin" checked> hide thin markets (&lt;5 listings)</label>
+</div>
+<main>
+  <section class="card">
+    <h2 id="listTitle"></h2>
+    <p class="hint" id="listHint"></p>
+    <div class="tablewrap"><table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="more" id="more"></div>
+  </section>
+  <section class="card" id="detail"></section>
+</main>
+</div>
+</div>
+</div>
+<script>
+const AH = /*DATA*/null/*END*/;
+const LAD = /*LADDER*/null/*LEND*/;
+const TZ = 'America/Chicago';
+const RAID_OPEN = Date.parse('2026-12-09T23:00:00Z');
+const DEFAULT_WATCH = [248822, 248821, 248823, 13464, 13465, 13463, 13467, 13468, 12363, 12365, 12359];
+const $ = s => document.querySelector(s);
+
+// ---------- helpers ----------
+// plain text (chart axes)
+function goldTxt(c) {
+  if (c == null || isNaN(c)) return '–';
+  c = Math.round(c);
+  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cc = c % 100;
+  if (g >= 100) return g.toLocaleString() + 'g';
+  if (g > 0) return g + 'g ' + String(s).padStart(2, '0') + 's';
+  if (s > 0) return s + 's ' + String(cc).padStart(2, '0') + 'c';
+  return cc + 'c';
+}
+// HTML with gold / silver / copper coins, like the in-game money display
+function coins(g, s, c) {
+  return '<span class="m">' + (g != null ? `<span class="g">${g}</span>` : '') + (s != null ? `<span class="s">${s}</span>` : '') + (c != null ? `<span class="c">${c}</span>` : '') + '</span>';
+}
+function gold(c) {
+  if (c == null || isNaN(c)) return '–';
+  c = Math.round(c);
+  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cc = c % 100;
+  if (g >= 100) return coins(g.toLocaleString(), null, null);
+  if (g > 0) return coins(g, String(s).padStart(2, '0'), null);
+  if (s > 0) return coins(null, s, String(cc).padStart(2, '0'));
+  return coins(null, null, cc);
+}
+function goldExact(c) {
+  c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cc = c % 100;
+  return coins(g ? g.toLocaleString() : null, (g || s) ? String(s).padStart(g ? 2 : 1, '0') : null, String(cc).padStart((g || s) ? 2 : 1, '0'));
+}
+// item icon (links to Wowhead) + quality-colored name
+const WH = id => `https://www.wowhead.com/forever/item=${id}`;
+function icon(it, cls) {
+  // Blizzard's own icon images (render.worldofwarcraft.com); items without one show an empty slot
+  const ic = it.ic || '';
+  const src = /^https:\/\/[a-z0-9-]+\.worldofwarcraft\.com\/[\w.\/-]+$/.test(ic) ? ic : /^[\w.\/-]+$/.test(ic) && !ic.includes('..') ? 'https://render.worldofwarcraft.com/' + ic : '';
+  return `<a class="ic ${cls || ''}" href="${WH(it.id)}" target="_blank" rel="noopener noreferrer" title="Open on Wowhead">${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</a>`;
+}
+const qcls = it => 'qn q' + (it.ql != null ? it.ql : 1);
+function itemCell(it, label) { return `<span class="iname">${icon(it)}<span class="${qcls(it)}">${esc(label || it.name)}</span></span>`; }
+function pct(x) { if (x == null || !isFinite(x)) return '<span class="muted">–</span>'; const v = (x - 1) * 100; const cls = v > 0.5 ? 'up' : v < -0.5 ? 'down' : 'muted'; return `<span class="${cls}">${v > 0 ? '+' : ''}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%</span>`; }
+const fmtT = (ms, opts) => new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, opts)).format(new Date(ms));
+const whenShort = ms => fmtT(ms, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' CT';
+const whenLong = ms => fmtT(ms, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
+function ctParts(ms) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const wd = p.find(x => x.type === 'weekday').value, hr = +p.find(x => x.type === 'hour').value % 24;
+  return { d: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(wd), h: hr };
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function median(a) { a = a.filter(x => x != null).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+
+// ---------- data ----------
+if (!AH) { document.body.innerHTML = '<p style="padding:20px">No data yet. Run collect.ps1.</p>'; throw new Error('no data'); }
+const SN = AH.snaps.map(s => s * 1000);
+const latestMs = SN[SN.length - 1], startMs = SN[0];
+const spanH = (latestMs - startMs) / 3.6e6;
+const items = AH.items;
+items.forEach(it => {
+  it.name = it.n || ('Item ' + it.id + ' (name pending)');
+  it.firstMs = SN[it.first];
+  // reference price for change: 3-day base if we have it, else 24h ago, else first point we saw
+  let ref = it.base, refLbl = 'vs 3-day typical';
+  if (ref == null) { ref = it.p24; refLbl = 'vs 24h ago'; }
+  if (ref == null && it.pr) { ref = it.pr.find(v => v != null); refLbl = 'vs first seen'; }
+  it.ref = ref; it.refLbl = refLbl;
+  it.chg = it.cur != null && ref ? it.cur / ref : null;
+  it.c24 = it.cur != null && it.p24 ? it.cur / it.p24 : null;
+  it.c7 = it.cur != null && it.p7 ? it.cur / it.p7 : null;
+  const qref = it.qbase != null ? it.qbase : (it.qs ? it.qs.find(v => v != null) : null);
+  it.qchg = qref ? it.q / qref : null;
+});
+const byId = new Map(items.map(it => [it.id, it]));
+
+let watch;
+try { watch = new Set(JSON.parse(localStorage.getItem('ahWatch') || 'null') || DEFAULT_WATCH); } catch (e) { watch = new Set(DEFAULT_WATCH); }
+const saveWatch = () => { try { localStorage.setItem('ahWatch', JSON.stringify([...watch])); } catch (e) {} };
+
+// ---------- header ----------
+(function status() {
+  const toRaid = RAID_OPEN - Date.now();
+  const raid = toRaid > 0 ? `New raids open in <b>${Math.floor(toRaid / 864e5)}d ${Math.floor(toRaid % 864e5 / 36e5)}h</b> (Wed Dec 9, 5 PM CT)` : `Raids opened ${whenLong(RAID_OPEN)}`;
+  $('#status').innerHTML = `Latest snapshot <b>${whenLong(latestMs)}</b> · ${SN.length} snapshots since ${whenLong(startMs)} · ${items.filter(i => i.on).length.toLocaleString()} items listed · ${raid}. Prices are the cheapest 10% of supply (ignores single cheap listings).`;
+})();
+
+// ---------- data issues banner ----------
+(function issues() {
+  if (document.body.dataset.public) return;   // friends' copy: no PC details
+  const out = [];
+  const iss = AH.issues || {};
+  const ageH = (Date.now() - latestMs) / 3.6e6;
+  if (ageH > 2.5) out.push(`Newest snapshot is ${Math.round(ageH)} hours old. The collector only runs while your PC is on and you're logged in.`);
+  if (iss.fatal) out.push('The last collector run stopped early. Details below.');
+  const unnamed = items.filter(i => !i.n).length;
+  if (unnamed) out.push(`${unnamed.toLocaleString()} items have no name yet. Each hourly run looks them up in Blizzard's Forever and Retail item data and retries unknown ones daily.`);
+  const zero = items.filter(i => i.on && !(i.cur > 0)).length;
+  if (zero) out.push(`${zero} listed items have no usable price in the latest snapshot.`);
+  if (iss.error_count) out.push(`${iss.error_count} download or lookup error(s) in the last run.`);
+  const n = iss.names || {};
+  const last = iss.checked_utc ? `Last check ${whenLong(Date.parse(iss.checked_utc))}` : 'No collector check recorded yet';
+  const named = n.looked_up ? ` · named ${n.forever + n.retail} of ${n.looked_up} looked up (Forever ${n.forever}, Retail ${n.retail})` : '';
+  const errs = (iss.errors || []).map(e => `<li>${esc(e)}</li>`).join('');
+  $('#issues').innerHTML = out.length
+    ? `<div class="box"><details><summary>Data check: ${out.length} thing${out.length > 1 ? 's' : ''} to know</summary><ul>${out.map(x => `<li>${x}</li>`).join('')}${errs}</ul><div>${last}${named}</div></details></div>`
+    : `<div class="box ok">Data check: all good. ${last}${named}</div>`;
+})();
+
+// ---------- list views ----------
+let tab = 'watch', sortKey = null, sortDir = -1, shown = 100, selId = null;
+// keep your place across the automatic reload (the page re-reads dashboard.html every 5 minutes)
+try { const st = JSON.parse(sessionStorage.getItem('ahView') || '{}'); if (st.tab) tab = st.tab; if (st.selId) selId = st.selId; if (st.q) $('#q').value = st.q; } catch (e) {}
+setTimeout(() => { try { sessionStorage.setItem('ahView', JSON.stringify({ tab, selId, q: $('#q').value })); } catch (e) {} location.reload(); }, 5 * 60 * 1000);
+const COLS = [
+  { k: 'star', t: '' },
+  { k: 'name', t: 'Item' },
+  { k: 'cur', t: 'Price' },
+  { k: 'min', t: 'Lowest' },
+  { k: 'q', t: 'Listed' },
+  { k: 'c24', t: '24h' },
+  { k: 'c7', t: '7d' },
+  { k: 'chg', t: 'vs typical' },
+  { k: 'spark', t: 'Trend' },
+];
+function viewItems() {
+  const q = $('#q').value.trim().toLowerCase();
+  const gear = $('#gear').checked, thin = $('#thin').checked;
+  let list = items.filter(it => (q ? it.name.toLowerCase().includes(q) || String(it.id) === q : true));
+  if (tab !== 'watch') {
+    if (!gear) list = list.filter(it => it.k !== 'i');
+    if (thin) list = list.filter(it => it.l >= 5);
+  }
+  let title, hint, key = 'chg', dir = -1;
+  if (tab === 'watch') {
+    list = list.filter(it => watch.has(it.id)); title = 'Watch list'; key = 'name'; dir = 1;
+    hint = 'Click ☆ on any item to add or remove it. Click a row for its chart and best times to buy or sell.';
+  } else if (tab === 'risers') {
+    list = list.filter(it => it.chg != null && it.chg > 1.02); title = 'Risers';
+    hint = 'Items priced above their typical level. Until 3+ days of data exist, this compares against the first price seen.';
+  } else if (tab === 'fallers') {
+    list = list.filter(it => it.chg != null && it.chg < 0.98); title = 'Fallers'; dir = 1;
+    hint = 'Items cheaper than usual: possible buys if you expect demand (for example raid mats before Wednesday).';
+  } else if (tab === 'new') {
+    const minFirst = startMs + 12 * 3.6e6;
+    list = list.filter(it => (it.firstMs > minFirst && it.on) || (it.chg != null && it.chg >= 1.3) || (it.qchg != null && it.qchg <= 0.6 && it.on));
+    list.forEach(it => { it._why = it.firstMs > minFirst ? (it.firstMs >= RAID_OPEN ? 'new since raids' : 'new') : it.chg >= 1.3 ? 'price spike' : 'supply drop'; });
+    title = 'New & spiking'; key = 'chg';
+    hint = spanH < 12 ? 'Needs about 12 hours of tracking before new items can be told apart from the first scan. Spikes and supply drops show already.' : 'Items that just appeared, jumped 30%+ above typical, or lost 40%+ of their supply.';
+  } else if (tab === 'changes') {
+    computeChanges();
+    if ($('#wlOnly').checked) list = items.filter(it => watch.has(it.id) && (q ? it.name.toLowerCase().includes(q) : true));
+    list = list.filter(it => it.dWas != null && it.dNow != null && Math.abs(it.dRatio - 1) >= 0.005);
+    title = 'Changes'; key = 'dAbs';
+    const w = +$('#win').value;
+    hint = (w ? `Price now vs ${w} hours ago` : 'Price now vs the previous snapshot') + ' for items whose price moved. Sort by Change to see the biggest jumps or drops. Prices are the cheapest 10% of supply.';
+  } else { title = 'All items'; key = 'l'; hint = 'Every item on the Horde AH. Click a column to sort.'; }
+  const k = sortKey || key, d = sortKey ? sortDir : dir;
+  list.sort((a, b) => {
+    let x = a[k], y = b[k];
+    if (k === 'name') return d * x.localeCompare(y);
+    if (x == null) return 1; if (y == null) return -1;
+    return d * (x - y);
+  });
+  return { list, title, hint };
+}
+// value of the series at or before a given time (null if no point)
+function seriesAt(it, ms) {
+  if (!it.pr) return null;
+  for (let i = it.pr.length - 1; i >= 0; i--) { const t = SN[it.o + i]; if (t <= ms && it.pr[i] != null) return { v: it.pr[i], q: it.qs[i], t }; }
+  return null;
+}
+function lastPoint(it) {
+  if (!it.pr) return null;
+  for (let i = it.pr.length - 1; i >= 0; i--) if (it.pr[i] != null) return { v: it.pr[i], q: it.qs[i], t: SN[it.o + i], i };
+  return null;
+}
+function computeChanges() {
+  const w = +$('#win').value;
+  items.forEach(it => {
+    it.dWas = it.dNow = it.dRatio = it.dAbs = it.dDiff = it.dT = it.dQwas = null;
+    const now = lastPoint(it);
+    if (!now || now.t !== latestMs) return;   // only items listed in the latest snapshot
+    let was = null;
+    if (w === 0) { for (let i = now.i - 1; i >= 0; i--) if (it.pr[i] != null) { was = { v: it.pr[i], q: it.qs[i], t: SN[it.o + i] }; break; } }
+    else was = seriesAt(it, latestMs - w * 3.6e6 + 5 * 60e3);
+    if (!was || !was.v) return;
+    it.dWas = was.v; it.dNow = now.v; it.dT = was.t; it.dQwas = was.q;
+    it.dRatio = now.v / was.v; it.dDiff = now.v - was.v; it.dAbs = Math.abs(it.dRatio - 1);
+  });
+}
+const CHANGE_COLS = [
+  { k: 'star', t: '' }, { k: 'name', t: 'Item' }, { k: 'dWas', t: 'Was' }, { k: 'dNow', t: 'Now' },
+  { k: 'dRatio', t: 'Change' }, { k: 'q', t: 'Listed (was → now)' }, { k: 'dT', t: 'Since' }, { k: 'spark', t: 'Trend' },
+];
+function signedGold(d) { return (d > 0 ? '+' : d < 0 ? '−' : '') + gold(Math.abs(d)); }
+function spark(it) {
+  if (!it.pr) return '<span class="muted">–</span>';
+  const v = it.pr; const w = 80, h = 20;
+  const vals = v.filter(x => x != null); if (vals.length < 2) return '<span class="muted">–</span>';
+  const lo = Math.min(...vals), hi = Math.max(...vals), rg = hi - lo || 1;
+  const n = SN.length - 1 - it.o || 1;
+  let d = '', pen = false;
+  v.forEach((y, i) => { if (y == null) { pen = false; return; } const X = (i / n) * w, Y = h - 2 - ((y - lo) / rg) * (h - 4); d += (pen ? 'L' : 'M') + X.toFixed(1) + ' ' + Y.toFixed(1); pen = true; });
+  return `<svg width="${w}" height="${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+}
+
+// ---------- Consumes: stacking guide (source: Wowhead WoW Forever consumables & elixir stacking guide) ----------
+// mats = Classic recipe (check in game); used for "Craft cost" from live prices.
+const CONSUMES = [
+  { cat: 'Flasks', rule: '1 at a time. Stacks with everything else. 2 hours, persists through death.', items: [
+    ['Flask of the Titans', 'Tanks, melee: more health', [['Gromsblood', 30], ['Stonescale Oil', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+    ['Flask of Supreme Power', 'Casters, Retribution: spell damage', [['Dreamfoil', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+    ['Flask of Distilled Wisdom', 'Healers: mana', [['Dreamfoil', 30], ['Icecap', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+    ['Flask of Chromatic Resistance', 'Tanks: situational, heavy magic damage', [['Icecap', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+    ['Flask of Petrification', 'Tanks: niche utility', [['Stonescale Oil', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+    ['Flask of Natural Accuracy', 'Casters, hunters: +30 Sta and hit (Hyjal, Barrow Deeps only)'],
+    ['Flask of Natural Aggression', 'Healers, hunters: +30 Sta and 2% crit (raid zones only)'],
+    ['Flask of Natural Precision', 'Melee: +30 Sta and Expertise (raid zones only)'],
+    ['Flask of Natural Swiftness', 'Healers, casters: +30 Sta and 2% haste (raid zones only)'],
+  ] },
+  { cat: 'Elixirs: Strength', rule: 'One elixir per stat group. Same-stat elixirs do not add up; the strongest counts.', items: [
+    ['Juju Power', 'Overwrites Elixir of Greater Strength'], ['Elixir of Greater Strength', ''], ['Elixir of the Grizzly', 'Also 2% crit'] ] },
+  { cat: 'Elixirs: Agility', rule: 'One per group.', items: [
+    ['Elixir of the Mongoose', 'Agility + 2% crit'], ['Elixir of Greater Agility', ''], ['Elixir of Cunning', ''] ] },
+  { cat: 'Elixirs: 2% Critical Strike', rule: 'Only one crit bonus counts.', items: [
+    ['Elixir of the Mongoose', ''], ['Elixir of the Grizzly', ''], ['Elixir of the Owl', 'Recipe from Waylaid Crates'], ['Elixir of Sages', ''], ['Elixir of the Whale', ''] ] },
+  { cat: 'Elixirs: Attack Power', rule: 'One per group.', items: [
+    ['Juju Might', ''], ['Winterfall Firewater', ''], ['Distilled Firewater', ''] ] },
+  { cat: 'Elixirs: Spell Power', rule: 'Stacks with a school damage elixir.', items: [
+    ['Greater Arcane Elixir', ''], ['Arcane Elixir', ''], ['Lesser Arcane Elixir', ''], ['Minor Arcane Elixir', ''] ] },
+  { cat: 'Elixirs: School damage', rule: 'Separate group: stacks with Spell Power elixirs. Fire elixirs also boost Dragonbreath Chili.', items: [
+    ['Elixir of Shadow Power', 'Shadow'], ['Elixir of Nature Power', 'Nature (new; Waylaid Crates recipe)'], ['Elixir of Fire Power', 'Fire'], ['Elixir of Holy Power', 'Fire group'], ['Elixir of Frost Power', 'Frost'] ] },
+  { cat: 'Elixirs: Healing, Intellect, Spirit', rule: 'Intellect and Spirit elixirs do not stack with Arcane Intellect / Divine Spirit.', items: [
+    ["Greater Cleric's Elixir", 'Only elixir that raises healing'], ['Elixir of Greater Intellect', ''], ['Elixir of Intellect', ''], ['Elixir of Greater Spirit', ''] ] },
+  { cat: 'Elixirs: Health, Armor, Regen', rule: 'No Stamina elixir exists. Phalanx counts as both Health and Armor.', items: [
+    ['Elixir of the Phalanx', 'Health + armor'], ['Elixir of Greater Fortitude', 'Max health'], ['Elixir of Fortitude', ''], ['Elixir of Greater Defense', 'Armor'],
+    ['Greater Mageblood Elixir', 'Mana regen'], ['Mageblood Elixir', 'Mana regen'], ['Elixir of Wicked Regeneration', 'Conflicts with Troll\'s Blood'], ["Troll's Blood Elixir", 'Health regen'],
+    ['Elixir of Minor Force', 'Physical damage'], ['Bogling Root', 'Physical damage'], ['Gift of Arthas', 'Enemy damage taken'] ] },
+  { cat: 'Food (Well Fed)', rule: '1 Well Fed at a time. Stacks with Dragonbreath Chili, alcohol, elixirs and flasks.', items: [
+    ['Clam Linguine', 'Stamina'], ['Savory Turtle Stew', 'Stamina'], ['Bear Bruscitti', 'Strength'], ['Steaming Stag Steak', 'Strength'], ['Smoked Desert Dumplings', 'Strength'],
+    ['Lobster Stew', 'Spell power'], ['Baked Salmon', 'Spell power'], ["Sage's Tea", 'Healing'], ['Wicked Smoothie', 'Spirit'], ['Soaring Pamplona', 'Intellect'], ['Bat Hachee', 'Intellect'],
+    ['Dragonbreath Chili', 'Own buff: stacks with any Well Fed'], ['Alterac Manna Biscuit', 'Mana food, eat with a drink'] ] },
+  { cat: 'Alcohol', rule: '1 at a time. Stacks with Well Fed, elixirs and raid buffs.', items: [
+    ['Rumsey Rum Black Label', 'Stamina'], ["Kreeg's Stout Beatdown", 'Spirit'] ] },
+  { cat: 'Weapon oils and stones', rule: '1 per weapon. Stacks with weapon imbues and Windfury Totem. Oils: main-hand or two-hand only.', items: [
+    ['Wizard Oil', 'Stacks with Spellstone'], ['Shadow Oil', 'Proc, scales with spell power'], ['Frost Oil', 'Proc, scales with spell power'], ['Dense Sharpening Stone', ''], ['Dense Weightstone', ''] ] },
+  { cat: 'Potions', rule: 'Unlimited, 2-minute shared cooldown.', items: [
+    ['Major Spellblasting Potion', 'Spell damage'], ['Major Frenzy Potion', 'Attack power'], ['Mighty Rage Potion', 'Rage'], ['Great Rage Potion', 'Rage'],
+    ['Caustic Smog Potion', 'AoE damage'], ['Potion of Venomous Blood', 'AoE damage'], ['Dragonfire Potion', 'AoE damage'], ['Potion of Demon Slaying', 'Demons'], ['Potion of Beast Slaying', 'Beasts'],
+    ['Major Healing Potion', 'Healing'], ['Major Discolored Healing Potion', 'Healing'], ["Major Mender's Potion", 'Healing power'], ['Major Mana Potion', 'Mana'],
+    ['Greater Stoneshield Potion', 'Armor (tanks)'], ['Greater Fire Protection Potion', 'Absorb fire'], ['Greater Frost Protection Potion', 'Absorb frost'], ['Greater Nature Protection Potion', 'Absorb nature'],
+    ['Greater Shadow Protection Potion', 'Absorb shadow'], ['Greater Arcane Protection Potion', 'Absorb arcane'], ['Greater Holy Protection Potion', 'Absorb holy'],
+    ['Limited Invulnerability Potion', 'Utility'], ['Swiftness Potion', 'Utility'], ['Free Action Potion', 'Utility'], ['Living Action Potion', 'Utility'] ] },
+  { cat: 'Runes and regen', rule: 'Unlimited, 2-minute shared cooldown.', items: [
+    ['Dark Rune', ''], ['Demonic Rune', ''], ['Whipper Root Tuber', ''], ["Night Dragon's Breath", ''], ['Thistle Tea', ''] ] },
+  { cat: 'Explosives', rule: '1-minute shared cooldown. EZ-Thro and SAF-T items work without Engineering.', items: [
+    ['Goblin Sapper Charge', 'Hits everything around you, including you'], ['EZ-Thro Dark Bomb', 'Ranged, stuns'], ['Dense Dynamite', ''], ['SAF-T Clever Dynamite', ''],
+    ['Scroll of Greater Cryoblast', 'High damage, must stand still'], ['Dark Iron Bomb', ''], ['Thorium Grenade', 'AoE + disorient'], ['EZ-Thro Thorium Grenade', 'AoE + disorient'],
+    ['Arcane Bomb', 'Mana burn + silence'], ['EZ-Thro Mana Bomb', 'Mana burn + silence'], ['Ez-Thro Dynamite II', ''], ['Stratholme Holy Water', 'Undead only'] ] },
+];
+const byName = new Map();
+items.forEach(it => { if (!it.n) return; const k = it.n.toLowerCase(); const o = byName.get(k); if (!o || (it.k === 'c' && o.k !== 'c') || (it.on && !o.on)) byName.set(k, it); });
+const findItem = n => byName.get(n.toLowerCase());
+function priceOf(n) { const it = findItem(n); return it && it.on ? it.cur : null; }
+function renderConsumes() {
+  const q = $('#q').value.trim().toLowerCase();
+  $('#listTitle').textContent = 'Consumes';
+  $('#listHint').innerHTML = 'Raid consumables, how they stack, and live Horde AH prices. Craft cost uses the Classic recipe and live mat prices (check the recipe in game; the 5% AH cut is not included). Click a row for its chart. Source: Wowhead WoW Forever consumables and elixir stacking guide.';
+  $('#thead').innerHTML = '';
+  let html = '<div class="cons">', shownAny = false;
+  CONSUMES.forEach(g => {
+    const rows = g.items.filter(([n, use]) => !q || n.toLowerCase().includes(q) || (use || '').toLowerCase().includes(q) || g.cat.toLowerCase().includes(q));
+    if (!rows.length) return;
+    shownAny = true;
+    const hasMats = rows.some(r => r[2]);
+    html += `<h3>${esc(g.cat)}</h3><p class="rule">${esc(g.rule)}</p><table><thead><tr><th>Item</th><th>Use</th><th>Price</th><th>Listed</th><th>24h</th>${hasMats ? '<th>Craft cost</th><th>Margin</th>' : ''}</tr></thead><tbody>`;
+    rows.forEach(([n, use, mats]) => {
+      const it = findItem(n);
+      let cost = null, margin = '';
+      if (mats) {
+        const parts = mats.map(([m, k]) => { const p = priceOf(m); return p == null ? null : p * k; });
+        cost = parts.includes(null) ? null : parts.reduce((a, b) => a + b, 0);
+        const p = it && it.on ? it.cur : null;
+        margin = cost != null && p != null ? `<span class="${p > cost ? 'down' : 'up'}">${p >= cost ? '+' : '−'}${gold(Math.abs(p - cost))}</span>` : '<span class="muted">–</span>';
+      }
+      const title = mats ? ` title="${esc(mats.map(([m, k]) => k + ' × ' + m).join(', '))}"` : '';
+      html += `<tr class="${it && it.on ? '' : 'na'}" ${it ? `data-id="${it.id}"` : ''}><td>${it ? itemCell(it, n) : esc(n)}</td><td>${esc(use || '')}</td>
+        <td>${it && it.on ? gold(it.cur) : '<span class="muted">not on AH</span>'}</td><td>${it && it.on ? it.q.toLocaleString() : '–'}</td><td>${it ? pct(it.c24) : '<span class="muted">–</span>'}</td>
+        ${hasMats ? `<td${title}>${mats ? (cost != null ? gold(cost) : '<span class="muted">–</span>') : ''}</td><td>${mats ? margin : ''}</td>` : ''}</tr>`;
+    });
+    html += '</tbody></table>';
+  });
+  html += '</div>';
+  $('#tbody').innerHTML = `<tr><td colspan="9" style="padding:0;border:0;text-align:left">${shownAny ? html : '<p class="empty">No consumables match your search.</p>'}</td></tr>`;
+  $('#more').innerHTML = '';
+  if (selId == null) { const f = findItem('Flask of the Titans'); if (f) select(f.id); }
+}
+
+function renderList() {
+  if (tab === 'consumes') { renderConsumes(); return; }
+  const { list, title, hint } = viewItems();
+  $('#listTitle').textContent = `${title} (${list.length.toLocaleString()})`;
+  $('#listHint').textContent = hint;
+  const cols = tab === 'changes' ? CHANGE_COLS : COLS;
+  $('#thead').innerHTML = cols.map(c => `<th data-k="${c.k}">${c.t}${sortKey === c.k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  const starCell = it => `<td><button class="star ${watch.has(it.id) ? 'on' : ''}" data-star="${it.id}" aria-label="watch">${watch.has(it.id) ? '★' : '☆'}</button></td>`;
+  const rows = tab === 'changes' ? list.slice(0, shown).map(it => `<tr data-id="${it.id}" class="${it.id === selId ? 'sel' : ''}">${starCell(it)}
+    <td>${itemCell(it)}${it.k === 'i' ? '<span class="tag">gear</span>' : ''}</td>
+    <td>${gold(it.dWas)}</td><td><b>${gold(it.dNow)}</b></td>
+    <td><span class="${it.dDiff > 0 ? 'up' : 'down'}">${it.dDiff > 0 ? '▲' : '▼'} ${signedGold(it.dDiff)}</span> ${pct(it.dRatio)}</td>
+    <td>${it.dQwas != null ? it.dQwas.toLocaleString() : '–'} → ${it.q.toLocaleString()}</td>
+    <td class="muted">${fmtT(it.dT, { weekday: "short", hour: "numeric", minute: "2-digit" })}</td>
+    <td>${spark(it)}</td></tr>`).join('') : list.slice(0, shown).map(it => `<tr data-id="${it.id}" class="${it.id === selId ? 'sel' : ''}">
+    <td><button class="star ${watch.has(it.id) ? 'on' : ''}" data-star="${it.id}" aria-label="watch">${watch.has(it.id) ? '★' : '☆'}</button></td>
+    <td>${itemCell(it)}${it._why && tab === 'new' ? `<span class="tag">${it._why}</span>` : ''}${it.k === 'i' ? '<span class="tag">gear</span>' : ''}</td>
+    <td>${it.on ? gold(it.cur) : '<span class="muted">not listed</span>'}</td>
+    <td>${gold(it.min)}</td>
+    <td>${it.on ? it.q.toLocaleString() : 0}</td>
+    <td>${pct(it.c24)}</td><td>${pct(it.c7)}</td><td>${pct(it.chg)}</td>
+    <td>${spark(it)}</td></tr>`).join('');
+  $('#tbody').innerHTML = rows || `<tr><td colspan="9" class="empty">Nothing here yet.</td></tr>`;
+  $('#more').innerHTML = list.length > shown ? `<button id="moreBtn">Show more (${(list.length - shown).toLocaleString()} left)</button>` : '';
+  if (selId == null && list.length) select(list[0].id);
+}
+
+// ---------- detail ----------
+function select(id) {
+  selId = id; const it = byId.get(id); if (!it) return;
+  document.querySelectorAll('#tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
+  const best = bestTimes(it);
+  $('#detail').innerHTML = `
+    <div class="dhead">${icon(it, 'detail-ic')}<h2><a class="${qcls(it)}" href="${WH(it.id)}" target="_blank" rel="noopener noreferrer">${esc(it.name)}</a> <a class="wh" href="${WH(it.id)}" target="_blank" rel="noopener noreferrer">Wowhead ↗</a></h2></div>
+    <p class="hint">${it.on ? `${it.l.toLocaleString()} listings, ${it.q.toLocaleString()} for sale. First seen ${whenLong(it.firstMs)}.` : 'Not listed in the latest snapshot.'}</p>
+    <div class="tiles">
+      <div class="tile"><div class="k">Price now</div><div class="v">${gold(it.cur)}</div></div>
+      <div class="tile"><div class="k">Lowest listing</div><div class="v">${gold(it.min)}</div></div>
+      <div class="tile"><div class="k">Middle of supply</div><div class="v">${gold(it.med)}</div></div>
+      <div class="tile"><div class="k">${esc(it.refLbl)}</div><div class="v">${pct(it.chg)}</div></div>
+    </div>
+    ${ladderHtml(it)}
+    ${it.pr ? `<div class="legend"><span><i style="background:var(--series-1)"></i>Price (cheapest 10%)</span><span><i style="background:var(--series-2)"></i>Lowest listing</span></div>
+    <div class="chart" id="pc"></div>
+    <div class="legend" style="margin-top:10px"><span>Quantity listed</span></div>
+    <div class="chart" id="qc"></div>
+    <h2 style="margin-top:14px">Best time to buy or sell</h2>
+    <p class="hint">${best.msg}</p>
+    <div id="heat"></div>` : '<p class="hint">Hourly history is kept for herbs, mats and other stackables, your watch list, and the 600 busiest gear items.</p>'}
+  `;
+  if (it.pr) {
+    const xs = it.pr.map((_, i) => SN[it.o + i]);
+    lineChart($('#pc'), xs, [{ v: it.pr, c: 'var(--series-1)', n: 'Price' }, { v: it.mn, c: 'var(--series-2)', n: 'Lowest' }], goldTxt, 170, gold);
+    lineChart($('#qc'), xs, [{ v: it.qs, c: 'var(--series-1)', n: 'Listed' }], v => Math.round(v).toLocaleString(), 90);
+    heatmap($('#heat'), best);
+  }
+}
+function ladderHtml(it) {
+  if (!LAD) return '';
+  const src = it.k === 'c' ? LAD.c : LAD.i;
+  const alt = it.k === 'c' ? LAD.i : LAD.c;
+  let tiers = src && src.tiers[it.id], snap = src && src.snap;
+  if (!tiers && alt && alt.tiers[it.id]) { tiers = alt.tiers[it.id]; snap = alt.snap; }
+  if (!tiers || !it.on) return '';
+  const maxQ = Math.max(...tiers.map(t => t[1]));
+  let cum = 0, cost = 0;
+  const rows = tiers.map((t, i) => {
+    cum += t[1]; cost += t[0] * t[1];
+    return `<tr class="${i === 0 ? 'first' : ''}"><td>${goldExact(t[0])}</td><td>${t[1].toLocaleString()}</td><td class="barcell"><div class="qbar" style="width:${Math.max(4, t[1] / maxQ * 100)}%"></div></td><td>${cum.toLocaleString()}</td><td>${gold(cost)}</td></tr>`;
+  }).join('');
+  const shownQ = tiers.reduce((a, t) => a + t[1], 0);
+  return `<div class="ladder"><h2>Buy pane <span class="tag">${it.q.toLocaleString()} available</span></h2>
+    <p class="hint">Cheapest price tiers in the snapshot from ${whenShort(Date.parse(snap))}, like the in-game Buy pane.${it.q > shownQ ? ` Showing the first ${shownQ.toLocaleString()} of ${it.q.toLocaleString()}.` : ''}</p>
+    <table><thead><tr><th style="text-align:left">Price each</th><th>Qty</th><th></th><th>Running total</th><th>Cost to buy all so far</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function bestTimes(it) {
+  // each price divided by the median of the surrounding 24h, averaged per weekday x hour (Central time)
+  const xs = it.pr.map((_, i) => SN[it.o + i]);
+  const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => []));
+  const byHour = Array.from({ length: 24 }, () => []);
+  for (let i = 0; i < it.pr.length; i++) {
+    const v = it.pr[i]; if (v == null) continue;
+    const win = []; for (let j = 0; j < it.pr.length; j++) if (Math.abs(xs[j] - xs[i]) <= 12 * 3.6e6 && it.pr[j] != null) win.push(it.pr[j]);
+    const m = median(win); if (!m) continue;
+    const r = v / m, p = ctParts(xs[i]);
+    cells[p.d][p.h].push(r); byHour[p.h].push(r);
+  }
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const grid = cells.map(row => row.map(avg));
+  const hours = byHour.map(avg);
+  const filled = hours.filter(x => x != null).length;
+  let msg;
+  if (spanH < 36 || filled < 12) msg = `Needs about 2 days of hourly data to spot a pattern (have ${Math.round(spanH)} hours). Cells fill in as the collector runs.`;
+  else {
+    let lo = 0, hi = 0; hours.forEach((v, h) => { if (v == null) return; if (hours[lo] == null || v < hours[lo]) lo = h; if (hours[hi] == null || v > hours[hi]) hi = h; });
+    const hl = h => new Date(2026, 0, 1, h).toLocaleTimeString('en-US', { hour: 'numeric' });
+    msg = `Cheapest around <b>${hl(lo)} CT</b> (${pct(hours[lo])} vs the day's middle), priciest around <b>${hl(hi)} CT</b> (${pct(hours[hi])}). Buy low hours, list for the high ones.`;
+  }
+  return { grid, msg };
+}
+function heatColor(r) {
+  if (r == null) return 'transparent';
+  const v = (r - 1) * 100; // percent
+  if (v <= -6) return 'var(--div-neg-3)'; if (v <= -3) return 'var(--div-neg-2)'; if (v <= -1) return 'var(--div-neg-1)';
+  if (v < 1) return 'var(--div-mid)'; if (v < 3) return 'var(--div-pos-1)'; if (v < 6) return 'var(--div-pos-2)'; return 'var(--div-pos-3)';
+}
+function heatmap(el, best) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let h = '<div class="heat"><div></div>' + Array.from({ length: 24 }, (_, i) => `<div class="h">${i % 3 === 0 ? (i === 0 ? '12a' : i < 12 ? i + 'a' : i === 12 ? '12p' : (i - 12) + 'p') : ''}</div>`).join('');
+  best.grid.forEach((row, d) => {
+    h += `<div>${days[d]}</div>` + row.map((r, hr) => `<div class="c" style="background:${heatColor(r)};${r == null ? 'outline:1px dashed var(--grid);outline-offset:-1px' : ''}" title="${days[d]} ${hr}:00 CT: ${r == null ? 'no data yet' : ((r - 1) * 100).toFixed(1) + '% vs that day'}"></div>`).join('');
+  });
+  h += '</div><div class="scale">cheaper <span class="sw" style="background:var(--div-neg-3)"></span><span class="sw" style="background:var(--div-neg-2)"></span><span class="sw" style="background:var(--div-neg-1)"></span><span class="sw" style="background:var(--div-mid)"></span><span class="sw" style="background:var(--div-pos-1)"></span><span class="sw" style="background:var(--div-pos-2)"></span><span class="sw" style="background:var(--div-pos-3)"></span> pricier · Central time · hover a cell for its number</div>';
+  el.innerHTML = h;
+}
+function lineChart(el, xs, series, fmt, H, tipFmt) {
+  tipFmt = tipFmt || fmt;
+  const W = el.clientWidth || 520, padL = 64, padR = 10, padT = 8, padB = 22;
+  const all = series.flatMap(s => s.v.filter(v => v != null));
+  if (!all.length) { el.innerHTML = '<p class="hint">No data.</p>'; return; }
+  let lo = Math.min(...all), hi = Math.max(...all); if (lo === hi) { lo *= 0.95; hi *= 1.05; }
+  const pad = (hi - lo) * 0.08; lo = Math.max(0, lo - pad); hi += pad;
+  const x0 = xs[0], x1 = xs[xs.length - 1] === x0 ? x0 + 3.6e6 : xs[xs.length - 1];
+  const X = t => padL + (t - x0) / (x1 - x0) * (W - padL - padR);
+  const Y = v => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map(s => s.n).join(', '))} over time">`;
+  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, y = Y(v); svg += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${fmt(v)}</text>`; }
+  const ticks = Math.min(5, xs.length); for (let i = 0; i < ticks; i++) { const t = x0 + (x1 - x0) * (ticks === 1 ? 0 : i / (ticks - 1)); svg += `<text x="${X(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle'}" font-size="11" fill="var(--text-secondary)">${fmtT(t, { weekday: 'short', hour: 'numeric' })}</text>`; }
+  series.forEach(s => {
+    let d = '', pen = false;
+    s.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(xs[i]).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
+    svg += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.v.forEach((v, i) => { if (v != null && (s.v.length < 30)) svg += `<circle cx="${X(xs[i])}" cy="${Y(v)}" r="3" fill="${s.c}" stroke="var(--surface-1)" stroke-width="2"/>`; });
+  });
+  svg += `<line id="xh" y1="${padT}" y2="${H - padB}" stroke="var(--text-faint)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${padL}" y="0" width="${W - padL - padR}" height="${H}" fill="transparent"/></svg><div class="tip"></div>`;
+  el.innerHTML = svg;
+  const svgEl = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('#xh');
+  svgEl.addEventListener('mousemove', e => {
+    const r = svgEl.getBoundingClientRect(); const mx = (e.clientX - r.left) * (W / r.width);
+    let bi = 0, bd = Infinity; xs.forEach((t, i) => { const dd = Math.abs(X(t) - mx); if (dd < bd) { bd = dd; bi = i; } });
+    xh.setAttribute('x1', X(xs[bi])); xh.setAttribute('x2', X(xs[bi])); xh.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${whenLong(xs[bi])}</b><br>` + series.map(s => `<span style="color:${s.c}">■</span> ${s.n}: ${s.v[bi] == null ? '–' : tipFmt(s.v[bi])}`).join('<br>');
+    tip.style.display = 'block';
+    const px = X(xs[bi]) * (r.width / W); tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '4px';
+  });
+  svgEl.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
+}
+
+// ---------- events ----------
+// an icon that fails to load shows as an empty slot instead of a broken-image mark
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab; sortKey = null; shown = 100; syncControls();
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderList();
+}));
+function syncControls() { $('#winWrap').hidden = tab !== 'changes'; $('#wlWrap').hidden = tab !== 'changes'; }
+['#q', '#gear', '#thin', '#win', '#wlOnly'].forEach(s => $(s).addEventListener('input', () => { shown = 100; renderList(); }));
+$('#thead').addEventListener('click', e => {
+  const k = e.target.closest('th') && e.target.closest('th').dataset.k; if (!k || k === 'star' || k === 'spark') return;
+  if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; }
+  renderList();
+});
+$('#tbody').addEventListener('click', e => {
+  const st = e.target.closest('[data-star]');
+  if (st) { const id = +st.dataset.star; watch.has(id) ? watch.delete(id) : watch.add(id); saveWatch(); renderList(); return; }
+  const tr = e.target.closest('tr[data-id]'); if (tr) select(+tr.dataset.id);
+});
+$('#more').addEventListener('click', e => { if (e.target.id === 'moreBtn') { shown += 200; renderList(); } });
+window.addEventListener('resize', () => { if (selId != null) select(selId); });
+document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === tab));
+syncControls();
+renderList();
+if (selId != null && byId.has(selId)) select(selId);
+</script>
+</body>
+</html>
