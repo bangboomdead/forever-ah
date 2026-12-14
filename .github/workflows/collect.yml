@@ -1,0 +1,100 @@
+# Every 15 minutes: download new WoW Forever US PvP Horde auction prices from Blizzard,
+# save them to the "data" branch, rebuild the dashboard and publish it to GitHub Pages.
+name: Collect prices
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild and publish even if Blizzard has no new snapshot'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check out data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+          fetch-depth: 1
+
+      - name: Download prices
+        id: collect
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python3 cloud/collector.py --data data
+
+      - name: Save data (replaces the data branch with one fresh commit so the repo stays small)
+        if: steps.collect.outputs.changed == 'true'
+        working-directory: data
+        run: |
+          git config user.name "forever-ah"
+          git config user.email "forever-ah@users.noreply.github.com"
+          git checkout --orphan fresh
+          git add -A
+          git commit -q -m "Prices $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -q -f origin fresh:data
+
+      - name: Build site
+        if: steps.collect.outputs.changed == 'true' || inputs.force || github.event_name == 'push'
+        run: python3 cloud/build.py --data data --out site
+
+      - name: Upload site
+        if: steps.collect.outputs.changed == 'true' || inputs.force || github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Publish site
+        id: deploy
+        if: steps.collect.outputs.changed == 'true' || inputs.force || github.event_name == 'push'
+        uses: actions/deploy-pages@v4
+
+  # GitHub's timer often skips or delays scheduled runs, so each run also starts the next one
+  # about 10 minutes later. The timer above stays as a backup if this chain ever breaks.
+  next:
+    needs: collect
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: Wait, then start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sleep 540
+          others=$(gh api "repos/$REPO/actions/workflows/collect.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.status == \"queued\" or .status == \"in_progress\" or .status == \"pending\" or .status == \"waiting\"))] | length")
+          if [ "$others" = "0" ]; then
+            gh workflow run collect.yml --repo "$REPO" --ref main
+            echo "started the next run"
+          else
+            echo "another run is already queued; not starting one"
+          fi
